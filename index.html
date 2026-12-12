@@ -388,7 +388,7 @@ function vNum(){
  if(dm!==null)chip=dm<=0?'<span class="chip good">'+(dm===0?'On time':Math.abs(dm)+' min early')+'</span>':'<span class="chip '+(dm>15?'crit':'warn')+'">'+dm+' min late</span>';
  var o='<section class="card"><h2>Dispatch time '+chip+'</h2><div class="grid2"><label class="f">Target<input type="time" data-f="tgt" value="'+h(d.tgt)+'"></label><label class="f">Actual<input type="time" data-f="act" value="'+h(d.act)+'"></label></div>'+
   '<button class="btn sm" style="margin-top:10px" data-act="act-now">Set actual to now</button></section>';
- o='<section class="card"><h2>Where we stand</h2><div class="stack">'+
+ o+='<section class="card"><h2>Where we stand</h2><div class="stack">'+
   meter('Trailers unloaded',n(N.trIn),n(N.trExp))+
   meter('Packages sorted',n(N.sorted),n(N.exp))+
   meter('Packages loaded',n(N.loaded),n(N.exp))+
