@@ -339,7 +339,7 @@ var ICON={
 };
 function renderNav(){
  var open=D().issues.filter(function(i){return !i.res}).length;
- var tabs=[['shift','Shift'],['num','Numbers'],['team','Team'],['issue','Issues'],['todo','To-do'],['more','Wrap-up']];
+ var tabs=[['shift','Shift'],['issue','Issues'],['team','Team'],['num','Numbers'],['todo','To-do'],['more','Wrap-up']];
  document.getElementById('nav').innerHTML=tabs.map(function(t){
   return '<button class="'+(S.tab===t[0]?'on':'')+'" data-act="tab" data-t="'+t[0]+'">'+ICON[t[0]]+t[1]+(t[0]==='issue'&&open?'<span class="badge">'+open+'</span>':'')+(t[0]==='todo'&&tdDue()?'<span class="badge">'+tdDue()+'</span>':'')+'</button>';
  }).join('');
@@ -384,7 +384,11 @@ function cpRates(cps){
 }
 function vNum(){
  var d=D(),N=d.nums;
- var o='<section class="card"><h2>Where we stand</h2><div class="stack">'+
+ var dm=diffMin(d.tgt,d.act),chip='';
+ if(dm!==null)chip=dm<=0?'<span class="chip good">'+(dm===0?'On time':Math.abs(dm)+' min early')+'</span>':'<span class="chip '+(dm>15?'crit':'warn')+'">'+dm+' min late</span>';
+ var o='<section class="card"><h2>Dispatch time '+chip+'</h2><div class="grid2"><label class="f">Target<input type="time" data-f="tgt" value="'+h(d.tgt)+'"></label><label class="f">Actual<input type="time" data-f="act" value="'+h(d.act)+'"></label></div>'+
+  '<button class="btn sm" style="margin-top:10px" data-act="act-now">Set actual to now</button></section>';
+ o='<section class="card"><h2>Where we stand</h2><div class="stack">'+
   meter('Trailers unloaded',n(N.trIn),n(N.trExp))+
   meter('Packages sorted',n(N.sorted),n(N.exp))+
   meter('Packages loaded',n(N.loaded),n(N.exp))+
@@ -392,15 +396,6 @@ function vNum(){
  var ppr=n(N.rtPlan)?Math.round(n(N.exp)/n(N.rtPlan)):0;
  var left=Math.max(0,n(N.exp)-n(N.sorted));
  o+='<div class="stats" style="margin-top:12px"><div class="stat"><b>'+ppr+'</b><span>pkgs per route</span></div><div class="stat"><b>'+left.toLocaleString()+'</b><span>left to sort</span></div><div class="stat"><b>'+n(N.miss)+'</b><span>missorts</span></div></div></section>';
- o+='<section class="card"><h2>Update numbers</h2><div class="grid2">';
- NUMS.forEach(function(f){
-  o+='<label class="f">'+f[1]+'<div class="stepper"><button data-act="step" data-k="'+f[0]+'" data-dl="-1" aria-label="Minus one">−</button><input type="number" inputmode="numeric" min="0" data-f="nums.'+f[0]+'" value="'+(N[f[0]]===undefined||N[f[0]]===''?'':N[f[0]])+'" placeholder="0"><button data-act="step" data-k="'+f[0]+'" data-dl="1" aria-label="Plus one">+</button></div></label>';
- });
- o+='</div></section>';
- var dm=diffMin(d.tgt,d.act),chip='';
- if(dm!==null)chip=dm<=0?'<span class="chip good">'+(dm===0?'On time':Math.abs(dm)+' min early')+'</span>':'<span class="chip '+(dm>15?'crit':'warn')+'">'+dm+' min late</span>';
- o+='<section class="card"><h2>Dispatch time '+chip+'</h2><div class="grid2"><label class="f">Target<input type="time" data-f="tgt" value="'+h(d.tgt)+'"></label><label class="f">Actual<input type="time" data-f="act" value="'+h(d.act)+'"></label></div>'+
-  '<button class="btn sm" style="margin-top:10px" data-act="act-now">Set actual to now</button></section>';
  var rates=cpRates(d.cps);
  o+='<section class="card"><h2>Checkpoints</h2><div class="small muted" style="margin-bottom:8px">Log a running total of packages sorted at set times to see your pace per hour.</div>'+
   '<div class="grid2"><label class="f">Time<input type="time" id="cp-t" value="'+nowT()+'"></label><label class="f">Total sorted so far<input type="number" inputmode="numeric" id="cp-n" placeholder="0"></label></div>'+
@@ -410,6 +405,13 @@ function vNum(){
   o+='<div class="cp"><span><b>'+t12(c.t)+'</b> · '+c.n.toLocaleString()+'</span><span>'+(c.r!==null?'<span class="chip">'+c.r.toLocaleString()+'/hr</span> ':'')+'<button class="btn sm danger" data-act="cp-del" data-i="'+c.id+'">✕</button></span></div>';
  });
  o+='</div></section>';
+ o+='<section class="card"><h2>Update numbers</h2><div class="grid2">';
+ NUMS.forEach(function(f){
+  o+='<label class="f">'+f[1]+'<div class="stepper"><button data-act="step" data-k="'+f[0]+'" data-dl="-1" aria-label="Minus one">−</button><input type="number" inputmode="numeric" min="0" data-f="nums.'+f[0]+'" value="'+(N[f[0]]===undefined||N[f[0]]===''?'':N[f[0]])+'" placeholder="0"><button data-act="step" data-k="'+f[0]+'" data-dl="1" aria-label="Plus one">+</button></div></label>';
+ });
+ o+='</div></section>';
+
+
  return o;
 }
 
@@ -432,7 +434,8 @@ function vTeam(){
  var o='<section class="card"><h2>Staffing</h2><div class="stats"><div class="stat"><b>'+c.here+'/'+c.sched+'</b><span>here / scheduled</span></div><div class="stat"><b>'+c.out+'</b><span>call-outs + no-shows</span></div><div class="stat"><b>'+c.late+'</b><span>late</span></div></div></section>';
  o+='<section class="card"><h2>Today’s crew <button class="btn sm" data-act="edit">'+(S.edit?'Done':'Edit')+'</button></h2>';
  if(!S.roster.length)o+='<div class="empty">Add your team below. Names stay saved, status resets each day.</div>';
- S.roster.forEach(function(p){
+ var rk=function(p){var st=(d.att[p.id]||{}).s||'Scheduled';return st==='Call-out'||st==='No-show'?0:st==='Late'||st==='Left early'?1:st==='Present'?2:st==='Scheduled'?3:4};
+ S.roster.slice().sort(function(a,b){return rk(a)-rk(b)}).forEach(function(p){
   var a=d.att[p.id]||{s:'Scheduled',n:''};
   o+='<div class="person"><div class="row"><div class="grow"><div class="nm">'+h(p.name)+'</div>'+(p.role?'<div class="small muted">'+h(p.role)+'</div>':'')+'</div>'+
    '<span class="chip '+stClass(a.s)+'">'+a.s+'</span></div>'+
